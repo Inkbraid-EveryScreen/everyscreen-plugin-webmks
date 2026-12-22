@@ -6,7 +6,7 @@
 
 #include <cctype>
 
-#include "casement/text.h"
+#include "everyscreen/text.h"
 
 namespace vmware {
 
@@ -90,7 +90,7 @@ std::optional<std::vector<std::uint8_t>> pem_certificate(std::string_view pem) {
     std::string base64;
     for (char c : pem.substr(b, e - b))
         if (c != '\r' && c != '\n' && c != ' ' && c != '\t') base64 += c;
-    auto der = casement::base64_decode(base64);
+    auto der = everyscreen::base64_decode(base64);
     if (!der || der->empty()) return std::nullopt;
     return der;
 }

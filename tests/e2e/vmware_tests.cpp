@@ -1,14 +1,14 @@
-// End to end: the plugin as Casement runs it (tools/sim), against
+// End to end: the plugin as EveryScreen runs it (tools/sim), against
 // tools/fake-esxi (govmomi's simulator with consoles: x11vnc and TigerVNC's
 // X0tigervnc on an Xvfb display) and against plain vcsim. ci/e2e.sh starts
 // them and sets:
 //
-//   CASEMENT_E2E_FAKE_ESXI     fake-esxi's control endpoint, host:port
-//   CASEMENT_E2E_VCSIM         vcsim's API, host:port
-//   CASEMENT_E2E_VCSIM_SHA256  the SHA-256 of vcsim's certificate
-//   CASEMENT_E2E_VCSIM_VM_ID   the managed object id of vcsim's DC0_H0_VM0
+//   EVERYSCREEN_E2E_FAKE_ESXI     fake-esxi's control endpoint, host:port
+//   EVERYSCREEN_E2E_VCSIM         vcsim's API, host:port
+//   EVERYSCREEN_E2E_VCSIM_SHA256  the SHA-256 of vcsim's certificate
+//   EVERYSCREEN_E2E_VCSIM_VM_ID   the managed object id of vcsim's DC0_H0_VM0
 //
-// A test whose server isn't configured is skipped, unless CASEMENT_E2E=1.
+// A test whose server isn't configured is skipped, unless EVERYSCREEN_E2E=1.
 
 #include "check.h"
 
@@ -23,13 +23,13 @@
 #include <functional>
 #include <thread>
 
-#include "casement/text.h"
+#include "everyscreen/text.h"
 #include "sim.h"
 
-using namespace casement::sim;
+using namespace everyscreen::sim;
 using namespace std::chrono_literals;
-using casement::narrow;
-using casement::widen;
+using everyscreen::narrow;
+using everyscreen::widen;
 
 namespace {
 
@@ -40,10 +40,10 @@ std::string env(const char* name) {
 }
 
 // Whether the servers for a test are there; skipping, or failing with
-// CASEMENT_E2E=1, when they aren't.
+// EVERYSCREEN_E2E=1, when they aren't.
 bool configured(const char* variable) {
     if (!env(variable).empty()) return true;
-    if (env("CASEMENT_E2E") == "1") ::check::fail(__FILE__, __LINE__, variable, "isn't set, but CASEMENT_E2E=1");
+    if (env("EVERYSCREEN_E2E") == "1") ::check::fail(__FILE__, __LINE__, variable, "isn't set, but EVERYSCREEN_E2E=1");
     else std::fprintf(stderr, "skipped: %s isn't set\n", variable);
     return false;
 }
@@ -133,8 +133,8 @@ struct Fake {
 };
 
 std::unique_ptr<Fake> fake() {
-    if (!configured("CASEMENT_E2E_FAKE_ESXI")) return nullptr;
-    auto f = std::make_unique<Fake>(env("CASEMENT_E2E_FAKE_ESXI"));
+    if (!configured("EVERYSCREEN_E2E_FAKE_ESXI")) return nullptr;
+    auto f = std::make_unique<Fake>(env("EVERYSCREEN_E2E_FAKE_ESXI"));
     if (f->api.empty()) ::check::fail(__FILE__, __LINE__, "fake-esxi answers /info", "");
     return f->api.empty() ? nullptr : std::move(f);
 }
@@ -146,14 +146,14 @@ int count_events(const json& events, const std::string& type, const std::functio
     return n;
 }
 
-// Casement's side of one tab: answers surface requests, acknowledges frames
+// EveryScreen's side of one tab: answers surface requests, acknowledges frames
 // (unless told not to) and keeps what the plugin sent.
 class Tab {
 public:
     static std::unique_ptr<Tab> open(const std::string& address, const std::string& password,
                                      const std::string& user = "") {
         auto t = std::unique_ptr<Tab>(new Tab());
-        t->c = Casement::spawn(plugin_path(), {}, true, {{"CASEMENT_VMWARE_LOG", "debug"}});
+        t->c = EveryScreen::spawn(plugin_path(), {}, true, {{"EVERYSCREEN_VMWARE_LOG", "debug"}});
         if (!t->c || !t->c->hello()) return nullptr;
         t->c->connect(address, password, user);
         return t;
@@ -215,7 +215,7 @@ public:
         }
     }
 
-    std::unique_ptr<Casement> c;
+    std::unique_ptr<EveryScreen> c;
     std::unique_ptr<HostSurface> surface;
     bool ack = true;
     std::optional<json> pending;
@@ -322,7 +322,7 @@ TEST(keeps_one_update_in_flight) {
     f->reset();
     f->control.post("/x/root?color=405060");
     tab->pump(1500ms);
-    // Nothing new while Casement holds the frame: no request, no frame.
+    // Nothing new while EveryScreen holds the frame: no request, no frame.
     CHECK_EQ(f->stats()["last"].value("update_requests", -1), 0);
     CHECK_EQ(tab->frames, 1);
     tab->ack_pending();
@@ -370,7 +370,7 @@ TEST(types_scancodes_to_tigervnc) {
     f->reset();
     tab->tap(0x1e);   // a
     tab->tap(0x11d);  // right Ctrl
-    tab->key(0x21d, true);  // Pause, as Casement sends it
+    tab->key(0x21d, true);  // Pause, as EveryScreen sends it
     tab->key(0x45, true);
     tab->key(0x21d, false);
     tab->key(0x45, false);
@@ -463,7 +463,7 @@ TEST(sends_the_cursor) {
     tab->pump(500ms);
     json first = tab->cursors.back();
     CHECK(first.value("width", 0) > 0 && first.value("height", 0) > 0);
-    auto rgba = casement::base64_decode(first.value("rgba", ""));
+    auto rgba = everyscreen::base64_decode(first.value("rgba", ""));
     REQUIRE(rgba);
     CHECK_EQ(rgba->size(), static_cast<std::size_t>(first["width"].get<int>() * first["height"].get<int>() * 4));
     int opaque = 0;
@@ -668,7 +668,7 @@ TEST(checks_the_api_certificate) {
 TEST(trusts_what_windows_trusts) {
     auto f = fake();
     if (!f) return;
-    auto ca = casement::base64_decode(f->info.value("ca", ""));
+    auto ca = everyscreen::base64_decode(f->info.value("ca", ""));
     REQUIRE(ca);
     PCCERT_CONTEXT cert = CertCreateCertificateContext(X509_ASN_ENCODING, ca->data(), static_cast<DWORD>(ca->size()));
     REQUIRE(cert);
@@ -697,8 +697,8 @@ TEST(trusts_what_windows_trusts) {
 namespace {
 
 std::string vcsim(const std::string& vm, const std::string& thumbprint = "") {
-    return "vmware://user@" + env("CASEMENT_E2E_VCSIM") + "/" + vm + "?thumbprint=" +
-           (thumbprint.empty() ? env("CASEMENT_E2E_VCSIM_SHA256") : thumbprint);
+    return "vmware://user@" + env("EVERYSCREEN_E2E_VCSIM") + "/" + vm + "?thumbprint=" +
+           (thumbprint.empty() ? env("EVERYSCREEN_E2E_VCSIM_SHA256") : thumbprint);
 }
 
 std::optional<json> outcome(const std::string& address, const std::string& password = "pass") {
@@ -712,9 +712,9 @@ std::optional<json> outcome(const std::string& address, const std::string& passw
 }  // namespace
 
 TEST(vcsim_finds_vms_but_issues_no_tickets) {
-    if (!configured("CASEMENT_E2E_VCSIM")) return;
-    std::string host = env("CASEMENT_E2E_VCSIM");
-    for (const std::string& vm : std::vector<std::string>{"DC0_H0_VM0", "DC0%2Fvm%2FDC0_H0_VM0", env("CASEMENT_E2E_VCSIM_VM_ID"),
+    if (!configured("EVERYSCREEN_E2E_VCSIM")) return;
+    std::string host = env("EVERYSCREEN_E2E_VCSIM");
+    for (const std::string& vm : std::vector<std::string>{"DC0_H0_VM0", "DC0%2Fvm%2FDC0_H0_VM0", env("EVERYSCREEN_E2E_VCSIM_VM_ID"),
                                                           "DC0%2Fvm%2Fteam%2FDC0_C0_RP0_VM1"}) {
         auto s = outcome(vcsim(vm));
         CHECK_EQ(state_of(s), std::string("failed"));
@@ -724,7 +724,7 @@ TEST(vcsim_finds_vms_but_issues_no_tickets) {
 }
 
 TEST(vcsim_reports_lookup_failures) {
-    if (!configured("CASEMENT_E2E_VCSIM")) return;
+    if (!configured("EVERYSCREEN_E2E_VCSIM")) return;
     CHECK_EQ(text_of(outcome(vcsim("DC0_H0_VM1"))), std::string("DC0_H0_VM1 is powered off; its console is there only while it runs."));
     CHECK_EQ(text_of(outcome(vcsim("DC0_C0_RP0_VM1"))), std::string("Several VMs are called DC0_C0_RP0_VM1; use the inventory path."));
     CHECK_EQ(text_of(outcome(vcsim("nosuchvm"))), std::string("There's no VM called “nosuchvm”."));
@@ -732,12 +732,12 @@ TEST(vcsim_reports_lookup_failures) {
 }
 
 TEST(vcsim_checks_login_and_certificate) {
-    if (!configured("CASEMENT_E2E_VCSIM")) return;
+    if (!configured("EVERYSCREEN_E2E_VCSIM")) return;
     auto wrong = outcome(vcsim("DC0_H0_VM0"), "wrong");
     CHECK_EQ(state_of(wrong), std::string("auth_failed"));
-    auto untrusted = outcome("vmware://user@" + env("CASEMENT_E2E_VCSIM") + "/DC0_H0_VM0");
+    auto untrusted = outcome("vmware://user@" + env("EVERYSCREEN_E2E_VCSIM") + "/DC0_H0_VM0");
     CHECK_EQ(state_of(untrusted), std::string("failed"));
-    CHECK_EQ(text_of(untrusted), "Untrusted certificate, SHA-256 " + env("CASEMENT_E2E_VCSIM_SHA256") +
+    CHECK_EQ(text_of(untrusted), "Untrusted certificate, SHA-256 " + env("EVERYSCREEN_E2E_VCSIM_SHA256") +
                                      "; add it as the certificate fingerprint to trust it.");
 }
 

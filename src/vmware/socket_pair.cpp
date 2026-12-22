@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <format>
 
-#include "casement/text.h"
+#include "everyscreen/text.h"
 
 namespace vmware {
 
@@ -22,7 +22,7 @@ bool socket_pair(SOCKET& a, SOCKET& b, std::string& error) {
     a = b = INVALID_SOCKET;
     SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     auto fail = [&](std::string_view what) {
-        error = std::format("{}: {}", what, casement::system_message(static_cast<unsigned long>(WSAGetLastError())));
+        error = std::format("{}: {}", what, everyscreen::system_message(static_cast<unsigned long>(WSAGetLastError())));
         close(listener);
         close(a);
         close(b);

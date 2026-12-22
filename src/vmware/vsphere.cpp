@@ -4,8 +4,8 @@
 #include <cctype>
 #include <format>
 
-#include "casement/log.h"
-#include "casement/text.h"
+#include "everyscreen/log.h"
+#include "everyscreen/text.h"
 #include "vmware/failure.h"
 
 namespace vmware {
@@ -71,7 +71,7 @@ ConsoleEndpoint console_endpoint(const soap::Ticket& ticket, const std::string& 
     if (!ticket.url.empty()) {
         from_url = parse_console_url(ticket.url);
         // Not the URL itself in the log: it holds the ticket.
-        if (!from_url) casement::log::warn("ignoring the ticket's URL, which isn't wss://host[:port]/path");
+        if (!from_url) everyscreen::log::warn("ignoring the ticket's URL, which isn't wss://host[:port]/path");
     }
     if (from_url) {
         e = *from_url;
@@ -83,19 +83,19 @@ ConsoleEndpoint console_endpoint(const soap::Ticket& ticket, const std::string& 
     }
     if (!ticket.ssl_thumbprint.empty()) {
         if (auto f = parse_fingerprint(ticket.ssl_thumbprint, HashAlgorithm::sha1)) e.fingerprints.push_back(*f);
-        else casement::log::warn("ignoring the ticket's sslThumbprint “{}”", ticket.ssl_thumbprint);
+        else everyscreen::log::warn("ignoring the ticket's sslThumbprint “{}”", ticket.ssl_thumbprint);
     }
     if (!ticket.ssl_certificate.empty()) {
         if (auto der = pem_certificate(ticket.ssl_certificate))
             e.fingerprints.push_back(Fingerprint{HashAlgorithm::sha256, hash(HashAlgorithm::sha256, *der)});
-        else casement::log::warn("ignoring the ticket's sslCertificate");
+        else everyscreen::log::warn("ignoring the ticket's sslCertificate");
     }
     for (const auto& [algorithm, thumbprint] : ticket.cert_thumbprints) {
         auto a = parse_hash_algorithm(algorithm);
         std::optional<Fingerprint> f;
         if (a) f = parse_fingerprint(thumbprint, *a);
         if (f) e.fingerprints.push_back(*f);
-        else casement::log::warn("ignoring the ticket's {} thumbprint “{}”", algorithm, thumbprint);
+        else everyscreen::log::warn("ignoring the ticket's {} thumbprint “{}”", algorithm, thumbprint);
     }
     return e;
 }
@@ -113,8 +113,8 @@ void VSphere::abort() {
 std::string VSphere::call(const std::string& envelope) {
     if (aborted_ && !logging_out_) throw Stopped();
     std::vector<std::wstring> headers{L"Content-Type: text/xml; charset=utf-8",
-                                      casement::widen("SOAPAction: \"" + soap::soap_action(version_) + "\"")};
-    if (!cookie_.empty()) headers.push_back(casement::widen("Cookie: " + cookie_));
+                                      everyscreen::widen("SOAPAction: \"" + soap::soap_action(version_) + "\"")};
+    if (!cookie_.empty()) headers.push_back(everyscreen::widen("Cookie: " + cookie_));
     HttpResponse r;
     try {
         r = https_->request(L"POST", "/sdk", headers, envelope);
@@ -152,9 +152,9 @@ T VSphere::value(soap::Reply<T> reply, std::string_view action) {
 }
 
 void VSphere::fault(const soap::Fault& f, std::string_view action) {
-    casement::log::info("fault {} while trying to {}: {}", f.type.empty() ? "(untyped)" : f.type, action, f.message);
+    everyscreen::log::info("fault {} while trying to {}: {}", f.type.empty() ? "(untyped)" : f.type, action, f.message);
     if (f.type == "InvalidLogin")
-        throw Failure(casement::State::auth_failed, "The user name or password is wrong.");
+        throw Failure(everyscreen::State::auth_failed, "The user name or password is wrong.");
     if (f.type == "NoPermission") {
         std::string privilege = f.privilege.empty() ? "" : std::format(" (it needs the privilege {})", f.privilege);
         throw failed(std::format("{} may not {}{}.", target_.user, action, privilege));
@@ -190,10 +190,10 @@ void VSphere::login(std::string_view password) {
     content_ = value(soap::parse_service_content(call(soap::retrieve_service_content())),
                      "read the service content");
     version_ = content_.api_version;
-    casement::log::info("{} ({}, API {})", content_.full_name, content_.api_type, content_.api_version);
+    everyscreen::log::info("{} ({}, API {})", content_.full_name, content_.api_type, content_.api_version);
     value(soap::parse_done(call(soap::login(content_.session_manager, target_.user, password))), "log in");
     if (cookie_.empty()) throw failed("The server accepted the login but sent no session cookie.");
-    casement::log::info("logged in as {}", target_.user);
+    everyscreen::log::info("logged in as {}", target_.user);
 }
 
 std::optional<soap::VmInfo> VSphere::vm_by_ref(const soap::MoRef& ref) {
@@ -222,10 +222,10 @@ std::vector<soap::VmInfo> VSphere::vms_named(const std::string& name) {
         page = value(soap::parse_vms(call(soap::continue_retrieve(content_.property_collector, page.token))),
                      "list the VMs");
     }
-    casement::log::debug("{} VMs, {} called {}", total, found.size(), name);
+    everyscreen::log::debug("{} VMs, {} called {}", total, found.size(), name);
     // The view would otherwise stay until the session ends.
     soap::Reply<bool> destroyed = soap::parse_done(call(soap::destroy_view(view)));
-    if (!destroyed.value) casement::log::debug("can't destroy the view: {}", destroyed.error);
+    if (!destroyed.value) everyscreen::log::debug("can't destroy the view: {}", destroyed.error);
     return found;
 }
 
@@ -265,7 +265,7 @@ soap::VmInfo VSphere::find_vm(const VmRef& ref) {
         }
     }
     std::string name = unescape_name(vm->name);
-    casement::log::info("VM {} is {} ({})", name, vm->ref.value, vm->power_state);
+    everyscreen::log::info("VM {} is {} ({})", name, vm->ref.value, vm->power_state);
     if (vm->power_state == "poweredOff")
         throw failed(std::format("{} is powered off; its console is there only while it runs.", name));
     if (vm->power_state == "suspended")
@@ -292,7 +292,7 @@ ConsoleEndpoint VSphere::acquire_ticket(const soap::VmInfo& vm) {
         std::vector<std::uint8_t> api = https_->certificate_sha256();
         if (!api.empty()) e.fingerprints.push_back(Fingerprint{HashAlgorithm::sha256, api});
     }
-    casement::log::info("console ticket for {}: {}:{}, {} fingerprint(s)", name, e.host, e.port,
+    everyscreen::log::info("console ticket for {}: {}:{}, {} fingerprint(s)", name, e.host, e.port,
                         e.fingerprints.size());
     return e;
 }
@@ -306,10 +306,10 @@ void VSphere::logout() {
     https_->set_timeouts(1000, 1000);
     try {
         soap::Reply<bool> r = soap::parse_done(call(soap::logout(content_.session_manager)));
-        if (r.value) casement::log::info("logged out");
-        else casement::log::warn("logout: {}", r.fault ? r.fault->message : r.error);
+        if (r.value) everyscreen::log::info("logged out");
+        else everyscreen::log::warn("logout: {}", r.fault ? r.fault->message : r.error);
     } catch (const std::exception& e) {
-        casement::log::warn("logout failed: {}", e.what());
+        everyscreen::log::warn("logout failed: {}", e.what());
     }
     cookie_.clear();
 }

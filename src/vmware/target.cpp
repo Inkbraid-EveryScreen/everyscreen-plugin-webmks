@@ -2,7 +2,7 @@
 
 #include <format>
 
-#include "casement/address.h"
+#include "everyscreen/address.h"
 
 namespace vmware {
 
@@ -29,7 +29,7 @@ VmRef classify_vm(std::string_view text) {
 }
 
 std::optional<Target> parse_target(std::string_view address, std::string_view username, std::string& error) {
-    auto a = casement::parse_address(address, error);
+    auto a = everyscreen::parse_address(address, error);
     if (!a) return std::nullopt;
     if (a->scheme != "vmware") {
         error = std::format("“{}” isn't a vmware:// address.", address);

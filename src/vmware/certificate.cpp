@@ -6,7 +6,7 @@
 #include <cstring>
 #include <format>
 
-#include "casement/text.h"
+#include "everyscreen/text.h"
 
 namespace vmware {
 
@@ -52,7 +52,7 @@ bool windows_trusts(PCCERT_CONTEXT cert, std::wstring_view host, std::string& er
     PCCERT_CHAIN_CONTEXT chain = nullptr;
     // The certificate's own store holds the intermediates the server sent.
     if (!CertGetCertificateChain(nullptr, cert, nullptr, cert->hCertStore, &para, 0, nullptr, &chain)) {
-        error = casement::system_message(GetLastError());
+        error = everyscreen::system_message(GetLastError());
         return false;
     }
     // The chain itself first: not every SSL policy implementation rejects a
@@ -92,11 +92,11 @@ bool windows_trusts(PCCERT_CONTEXT cert, std::wstring_view host, std::string& er
     }
     CertFreeCertificateChain(chain);
     if (!ok) {
-        error = casement::system_message(GetLastError());
+        error = everyscreen::system_message(GetLastError());
         return false;
     }
     if (status.dwError != 0) {
-        error = casement::system_message(status.dwError);
+        error = everyscreen::system_message(status.dwError);
         return false;
     }
     return true;

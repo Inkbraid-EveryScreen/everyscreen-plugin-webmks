@@ -7,7 +7,7 @@
 
 #include <wincrypt.h>
 
-#include "casement/text.h"
+#include "everyscreen/text.h"
 #include "recorded.h"
 #include "vmware/certificate.h"
 #include "vmware/fingerprint.h"
@@ -61,7 +61,7 @@ TEST(hashes_with_cng) {
     std::span<const std::uint8_t> data(reinterpret_cast<const std::uint8_t*>(abc.data()), abc.size());
     CHECK_EQ(format_digest(hash(HashAlgorithm::sha1, data)),
              std::string("A9:99:3E:36:47:06:81:6A:BA:3E:25:71:78:50:C2:6C:9C:D0:D8:9D"));
-    CHECK_EQ(casement::hex(hash(HashAlgorithm::sha256, data)),
+    CHECK_EQ(everyscreen::hex(hash(HashAlgorithm::sha256, data)),
              std::string("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
     CHECK_EQ(hash(HashAlgorithm::sha512, data).size(), 64u);
 }

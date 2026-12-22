@@ -56,13 +56,13 @@ jobs:
         run: ci/package.sh build build/vcpkg_installed/x64-windows-static dist
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path dist/vmware -DestinationPath "casement-vmware-${{ github.ref_name }}-windows-x64.zip"
+        run: Compress-Archive -Path dist/vmware -DestinationPath "everyscreen-vmware-${{ github.ref_name }}-windows-x64.zip"
       - name: Third-party sources
         shell: bash
         run: |
           root=$(cygpath -m "$VCPKG_ROOT")
           libs=build/vcpkg_installed/x64-windows-static
-          name="casement-vmware-$GITHUB_REF_NAME-third-party-sources"
+          name="everyscreen-vmware-$GITHUB_REF_NAME-third-party-sources"
           mkdir -p "$name/vcpkg/ports" "$name/vcpkg/triplets"
           # Each library vcpkg built records in its SBOM where its source
           # came from (git+https://github.com/ORG/REPO@REF, which vcpkg
@@ -96,7 +96,7 @@ jobs:
           done
           cp "$root/triplets/x64-windows-static.cmake" "$name/vcpkg/triplets/"
           {
-            echo "The sources of the libraries vcpkg built for casement-vmware.exe"
+            echo "The sources of the libraries vcpkg built for everyscreen-vmware.exe"
             echo "$GITHUB_REF_NAME, as vcpkg $VCPKG_COMMIT_ID"
             echo "(https://github.com/microsoft/vcpkg) downloaded them, and the vcpkg ports"
             echo "(build scripts and patches) and triplet that built them: \"vcpkg install"
@@ -107,6 +107,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            casement-vmware-${{ github.ref_name }}-windows-x64.zip
-            casement-vmware-${{ github.ref_name }}-third-party-sources.tar.gz
+            everyscreen-vmware-${{ github.ref_name }}-windows-x64.zip
+            everyscreen-vmware-${{ github.ref_name }}-third-party-sources.tar.gz
           generate_release_notes: true

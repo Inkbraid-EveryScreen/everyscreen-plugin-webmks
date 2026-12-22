@@ -1,5 +1,5 @@
 // The RFB client messages the plugin writes itself (input and update
-// requests), and the conversion of RFB cursor shapes to Casement's RGBA.
+// requests), and the conversion of RFB cursor shapes to EveryScreen's RGBA.
 
 #pragma once
 
@@ -19,7 +19,7 @@ std::array<std::uint8_t, 8> key_event(std::uint32_t keysym, bool down);
 /// QEMU extended key event (type 255, subtype 0).
 std::array<std::uint8_t, 12> qemu_key_event(std::uint32_t keysym, std::uint32_t xt, bool down);
 
-/// PointerEvent (type 5). RFB's button bits match Casement's: left 1,
+/// PointerEvent (type 5). RFB's button bits match EveryScreen's: left 1,
 /// middle 2, right 4; the wheel is buttons 4 (8, up) and 5 (16, down).
 std::array<std::uint8_t, 6> pointer_event(std::uint8_t buttons, std::uint16_t x, std::uint16_t y);
 

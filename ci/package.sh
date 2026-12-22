@@ -3,7 +3,7 @@
 #
 #   ci/package.sh <build dir> <vcpkg triplet dir> <output dir>
 #
-# <output dir>/vmware/ gets the exe, the files Casement reads and the licence
+# <output dir>/vmware/ gets the exe, the files EveryScreen reads and the licence
 # of every library built into the exe. The vcpkg triplet dir (for example
 # build/vcpkg_installed/x64-windows-static) has the licences of the
 # libraries vcpkg built: LibVNCServer, libjpeg-turbo and zlib, and libspng,
@@ -22,7 +22,7 @@ dest="$out/vmware"
 
 rm -rf "$dest"
 mkdir -p "$dest/licenses"
-cp "$build/casement-vmware.exe" "$dest/"
+cp "$build/everyscreen-vmware.exe" "$dest/"
 for f in plugin.json icon.png LICENSE README.md CHANGELOG.md; do cp "$root/$f" "$dest/"; done
 
 cp "$root/third_party/pugixml/LICENSE.md" "$dest/licenses/pugixml.txt"

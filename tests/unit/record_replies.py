@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes recorded.h from SOAP traces of vcsim and tools/fake-esxi.
 
-Run the end-to-end tests (or casement-sim) against both, started with
+Run the end-to-end tests (or everyscreen-sim) against both, started with
 tracing (vcsim -trace -trace-file vcsim.log, fake-esxi -trace fake.log),
 then:
 

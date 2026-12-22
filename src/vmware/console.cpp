@@ -8,7 +8,7 @@
 #include <format>
 #include <vector>
 
-#include "casement/log.h"
+#include "everyscreen/log.h"
 #include "vmware/failure.h"
 #include "vmware/rfb_wire.h"
 #include "vmware/socket_pair.h"
@@ -43,8 +43,8 @@ void rfb_message(bool error, const char* format, va_list args) {
         std::lock_guard g(log_lock);
         last_rfb_line = line;
     }
-    if (error) casement::log::warn("rfb: {}", line);
-    else casement::log::debug("rfb: {}", line);
+    if (error) everyscreen::log::warn("rfb: {}", line);
+    else everyscreen::log::debug("rfb: {}", line);
 }
 
 void rfb_log(const char* format, ...) {
@@ -97,7 +97,7 @@ constexpr std::uint64_t max_framebuffer = std::uint64_t{16384} * 16384 * 4;
 
 }  // namespace
 
-Console::Console(casement::Host& host, KeyMode keys) : host_(host), keys_(keys) {
+Console::Console(everyscreen::Host& host, KeyMode keys) : host_(host), keys_(keys) {
     WSADATA data;
     wsa_ = WSAStartup(MAKEWORD(2, 2), &data) == 0;
     rfbClientLog = rfb_log;
@@ -155,7 +155,7 @@ void Console::open(const ConsoleEndpoint& endpoint, const std::string& vm_name) 
     if (!ws_)
         throw failed(std::format("The console of {} on {} refused the ticket (HTTP {}).", vm_name,
                                  host_port(endpoint.host, endpoint.port), refusal.status));
-    casement::log::info("WebSocket open to {}", host_port(endpoint.host, endpoint.port));
+    everyscreen::log::info("WebSocket open to {}", host_port(endpoint.host, endpoint.port));
 
     std::string error;
     SOCKET lib = INVALID_SOCKET, bridge = INVALID_SOCKET;
@@ -172,7 +172,7 @@ void Console::open(const ConsoleEndpoint& endpoint, const std::string& vm_name) 
     rfbClient* client = rfbGetClient(8, 3, 4);
     if (!client) throw failed("The plugin can't start its RFB client.");
     // 32-bit little-endian pixels with red in bits 16-23: BGRX in memory,
-    // the layout of Casement's surfaces.
+    // the layout of EveryScreen's surfaces.
     client->format.redShift = 16;
     client->format.greenShift = 8;
     client->format.blueShift = 0;
@@ -188,7 +188,7 @@ void Console::open(const ConsoleEndpoint& endpoint, const std::string& vm_name) 
     client->GotCursorShape = on_cursor_shape;
     client->HandleCursorPos = on_cursor_position;
     client->GetPassword = no_password;
-    client->programName = "casement-vmware";
+    client->programName = "everyscreen-vmware";
     std::uint32_t none = rfbNoAuth;
     SetClientAuthSchemes(client, &none, 1);
     rfbClientSetClientData(client, &client_tag, this);
@@ -218,7 +218,7 @@ void Console::open(const ConsoleEndpoint& endpoint, const std::string& vm_name) 
         std::lock_guard g(flow_lock_);
         outstanding_ = true;
     }
-    casement::log::info("RFB {}.{} with {} ({}x{})", client->major, client->minor,
+    everyscreen::log::info("RFB {}.{} with {} ({}x{})", client->major, client->minor,
                         client->desktopName ? client->desktopName : "?", client->width, client->height);
 }
 
@@ -237,9 +237,9 @@ ConsoleEnd Console::run() {
     host_.display()->on_idle(nullptr);
     std::lock_guard g(end_lock_);
     if (end_) return *end_;
-    if (stopping_) return {casement::State::closed, ""};
+    if (stopping_) return {everyscreen::State::closed, ""};
     std::string why = last_line();
-    return {casement::State::failed,
+    return {everyscreen::State::failed,
             why.empty() ? std::format("The console of {} sent data the plugin can't read.", vm_name_)
                         : std::format("The console of {} sent data the plugin can't read: {}.", vm_name_, why)};
 }
@@ -278,13 +278,13 @@ void Console::downstream() {
         }
         if (r.kind == WebSocket::Received::Kind::closed && !stopping_) {
             std::string reason = ws_->close_reason();
-            casement::log::info("the server closed the WebSocket ({} {})", ws_->close_status(), reason);
-            record_end({casement::State::closed,
+            everyscreen::log::info("the server closed the WebSocket ({} {})", ws_->close_status(), reason);
+            record_end({everyscreen::State::closed,
                         reason.empty() ? std::format("The server closed the console of {}.", vm_name_)
                                        : std::format("The server closed the console of {}: {}.", vm_name_, reason)});
         } else if (!stopping_) {
-            casement::log::info("WebSocket receive failed: {}", winhttp_message(r.error));
-            record_end({casement::State::closed, std::format("The connection to the console of {} was lost: {}.",
+            everyscreen::log::info("WebSocket receive failed: {}", winhttp_message(r.error));
+            record_end({everyscreen::State::closed, std::format("The connection to the console of {} was lost: {}.",
                                                              vm_name_, winhttp_message(r.error))});
         }
         break;
@@ -301,8 +301,8 @@ void Console::upstream() {
         DWORD error = ws_->send({buffer.data(), static_cast<std::size_t>(n)});
         if (error != NO_ERROR) {
             if (!stopping_) {
-                casement::log::info("WebSocket send failed: {}", winhttp_message(error));
-                record_end({casement::State::closed, std::format("The connection to the console of {} was lost: {}.",
+                everyscreen::log::info("WebSocket send failed: {}", winhttp_message(error));
+                record_end({everyscreen::State::closed, std::format("The connection to the console of {} was lost: {}.",
                                                                  vm_name_, winhttp_message(error))});
                 // LibVNCClient reads the end of the stream and returns,
                 // whether or not the receiving side has noticed.
@@ -316,7 +316,7 @@ void Console::upstream() {
 void Console::write(std::span<const std::uint8_t> message) {
     if (stopping_ || rfb_socket_ == INVALID_SOCKET) return;
     std::lock_guard g(write_lock_);
-    if (!send_all(rfb_socket_, message.data(), message.size())) casement::log::debug("can't write to the RFB stream");
+    if (!send_all(rfb_socket_, message.data(), message.size())) everyscreen::log::debug("can't write to the RFB stream");
 }
 
 void Console::rearm() {
@@ -326,7 +326,7 @@ void Console::rearm() {
     bits = static_cast<std::uint8_t>(bits & ~(1 << (framebuffer_update_request % 8)));
     if (!qemu_keys_ && SupportsClient2Server(client_, qemu_message)) {
         qemu_keys_ = true;
-        casement::log::info("the server takes QEMU extended key events{}",
+        everyscreen::log::info("the server takes QEMU extended key events{}",
                             keys_ == KeyMode::automatic ? "; keys go as scancodes" : ", but keys go as keysyms");
     }
 }
@@ -337,7 +337,7 @@ void Console::request_update(bool incremental) {
     write(rfb::update_request(incremental, 0, 0, w, h));
 }
 
-// Casement's thread, the display locked: the last frame is on screen.
+// EveryScreen's thread, the display locked: the last frame is on screen.
 void Console::display_idle() {
     if (!running_ || stopping_) return;
     {
@@ -355,7 +355,7 @@ bool Console::resize_framebuffer() {
     c->frameBuffer = nullptr;
     std::uint64_t bytes = std::uint64_t(c->width) * std::uint64_t(c->height) * 4;
     if (c->width <= 0 || c->height <= 0 || bytes > max_framebuffer) {
-        casement::log::error("the server's screen is {}x{}", c->width, c->height);
+        everyscreen::log::error("the server's screen is {}x{}", c->width, c->height);
         return false;
     }
     framebuffer_ = static_cast<std::uint8_t*>(std::calloc(static_cast<std::size_t>(bytes), 1));
@@ -363,7 +363,7 @@ bool Console::resize_framebuffer() {
     c->frameBuffer = framebuffer_;
     width_ = c->width;
     height_ = c->height;
-    casement::log::info("screen {}x{}", c->width, c->height);
+    everyscreen::log::info("screen {}x{}", c->width, c->height);
     if (running_) {
         // A new surface, and the whole new screen with the next request.
         host_.display()->set_size(static_cast<std::uint32_t>(c->width), static_cast<std::uint32_t>(c->height));
@@ -401,7 +401,7 @@ void Console::update_done() {
             outstanding_ = request = full = true;
         } else {
             outstanding_ = false;
-            // Nothing went to Casement (no visible change), so no frame_ack
+            // Nothing went to EveryScreen (no visible change), so no frame_ack
             // will ask for the next update: ask now.
             if (d->idle()) outstanding_ = request = true;
         }
@@ -414,45 +414,45 @@ void Console::cursor_shape(int xhot, int yhot, int width, int height) {
     if (!c->rcSource || !c->rcMask || width <= 0 || height <= 0) return;
     std::vector<std::uint8_t> rgba = rfb::cursor_rgba(c->rcSource, c->rcMask, width, height);
     // Servers repeat the shape (x11vnc after every pointer move over a new
-    // window); Casement needs it once.
+    // window); EveryScreen needs it once.
     if (rgba == cursor_ && width == cursor_width_ && xhot == cursor_hot_x_ && yhot == cursor_hot_y_) return;
     cursor_ = rgba;
     cursor_width_ = width;
     cursor_hot_x_ = xhot;
     cursor_hot_y_ = yhot;
-    casement::log::debug("cursor {}x{}, hot spot {},{}", width, height, xhot, yhot);
-    host_.send(casement::cursor_message(width, height, xhot, yhot, rgba));
+    everyscreen::log::debug("cursor {}x{}, hot spot {},{}", width, height, xhot, yhot);
+    host_.send(everyscreen::cursor_message(width, height, xhot, yhot, rgba));
 }
 
-void Console::cursor_position(int x, int y) { host_.send(casement::cursor_pos_message(x, y, true)); }
+void Console::cursor_position(int x, int y) { host_.send(everyscreen::cursor_pos_message(x, y, true)); }
 
-void Console::input(const casement::json& msg) {
+void Console::input(const everyscreen::json& msg) {
     if (!running_ || stopping_) return;
-    std::string type = casement::get_string(msg, "type");
+    std::string type = everyscreen::get_string(msg, "type");
     if (type == "key") {
-        auto scancode = static_cast<std::uint32_t>(casement::get_int(msg, "scancode"));
-        bool down = casement::get_bool(msg, "down");
+        auto scancode = static_cast<std::uint32_t>(everyscreen::get_int(msg, "scancode"));
+        bool down = everyscreen::get_bool(msg, "down");
         bool scancodes = keys_ == KeyMode::automatic && qemu_keys_;
         for (const KeyOut& k : keyboard_.translate(scancode, down)) {
-            casement::log::trace("key {:#x} {} → keysym {:#x}, XT {:#x}", scancode, down ? "down" : "up", k.keysym,
+            everyscreen::log::trace("key {:#x} {} → keysym {:#x}, XT {:#x}", scancode, down ? "down" : "up", k.keysym,
                                  k.xt);
             if (scancodes && k.xt) write(rfb::qemu_key_event(k.keysym, k.xt, k.down));
             else if (k.keysym) write(rfb::key_event(k.keysym, k.down));
         }
     } else if (type == "pointer") {
         int w = width_, h = height_;
-        pointer_x_ = std::clamp(static_cast<int>(casement::get_int(msg, "x")), 0, std::max(w - 1, 0));
-        pointer_y_ = std::clamp(static_cast<int>(casement::get_int(msg, "y")), 0, std::max(h - 1, 0));
-        buttons_ = static_cast<std::uint8_t>(casement::get_int(msg, "buttons") & 7);
+        pointer_x_ = std::clamp(static_cast<int>(everyscreen::get_int(msg, "x")), 0, std::max(w - 1, 0));
+        pointer_y_ = std::clamp(static_cast<int>(everyscreen::get_int(msg, "y")), 0, std::max(h - 1, 0));
+        buttons_ = static_cast<std::uint8_t>(everyscreen::get_int(msg, "buttons") & 7);
         write(rfb::pointer_event(buttons_, static_cast<std::uint16_t>(pointer_x_),
                                  static_cast<std::uint16_t>(pointer_y_)));
     } else if (type == "wheel") {
-        for (const auto& m : rfb::wheel_events(static_cast<int>(casement::get_int(msg, "delta")), buttons_,
+        for (const auto& m : rfb::wheel_events(static_cast<int>(everyscreen::get_int(msg, "delta")), buttons_,
                                                static_cast<std::uint16_t>(pointer_x_),
                                                static_cast<std::uint16_t>(pointer_y_)))
             write(m);
     } else {
-        casement::log::debug("ignoring {}", type);
+        everyscreen::log::debug("ignoring {}", type);
     }
 }
 

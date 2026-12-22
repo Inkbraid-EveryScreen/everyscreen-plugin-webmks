@@ -7,17 +7,17 @@
 #include <stdexcept>
 #include <string>
 
-#include "casement/protocol.h"
+#include "everyscreen/protocol.h"
 
 namespace vmware {
 
 class Failure : public std::runtime_error {
 public:
-    Failure(casement::State state, const std::string& text) : std::runtime_error(text), state(state) {}
-    casement::State state;
+    Failure(everyscreen::State state, const std::string& text) : std::runtime_error(text), state(state) {}
+    everyscreen::State state;
 };
 
-inline Failure failed(const std::string& text) { return Failure(casement::State::failed, text); }
+inline Failure failed(const std::string& text) { return Failure(everyscreen::State::failed, text); }
 
 /// Thrown when the user disconnects while the connection is being made:
 /// nothing is reported.

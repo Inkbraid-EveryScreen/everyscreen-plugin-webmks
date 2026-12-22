@@ -1,11 +1,11 @@
-# VMware console support for Casement
+# VMware console support for EveryScreen
 
-`casement-vmware.exe` is a Casement protocol plugin that opens the console
-of a virtual machine on VMware ESXi or vCenter Server in a Casement tab: the
-VM's screen, keyboard and mouse, as the vSphere Client's web console shows
-them (WebMKS), independent of the guest's own network and remote desktop
-services. It is meant for the moments those don't work: installing a guest,
-a boot problem, a broken network configuration.
+`everyscreen-vmware.exe` is an EveryScreen protocol plugin that opens the
+console of a virtual machine on VMware ESXi or vCenter Server in an EveryScreen
+tab: the VM's screen, keyboard and mouse, as the vSphere Client's web console
+shows them (WebMKS), independent of the guest's own network and remote desktop
+services. It is meant for the moments those don't work: installing a guest, a
+boot problem, a broken network configuration.
 
 This is an independent project. It is not made or endorsed by Broadcom or
 VMware; "VMware" names the software it works with.
@@ -31,22 +31,22 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Installing
 
 Download the zip for the latest release from this repository's
-[Releases](https://github.com/Inkbraid-Casement/casement-plugin-webmks/releases) and
-unpack it so that you get
+[Releases](https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-webmks/releases)
+and unpack it so that you get
 
 ```
-%LOCALAPPDATA%\Casement\plugins\
+%LOCALAPPDATA%\EveryScreen\plugins\
     vmware\
         plugin.json
         icon.png
-        casement-vmware.exe
+        everyscreen-vmware.exe
         licenses\
 ```
 
-then restart Casement. The plugin's folder is `vmware` (its id), although
-the repository is called casement-plugin-webmks. Each release also carries
+then restart EveryScreen. The plugin's folder is `vmware` (its id), although
+the repository is called everyscreen-plugin-webmks. Each release also carries
 the matching source code: the tag and GitHub's source archives, and
-`casement-vmware-<version>-third-party-sources.tar.gz` with the sources of
+`everyscreen-vmware-<version>-third-party-sources.tar.gz` with the sources of
 the libraries vcpkg builds into the program.
 
 ## Connections
@@ -87,10 +87,10 @@ vmware://root@esx01.example.com/web-01?thumbprint=AB:CD:EF:01:23:45:67:89:AB:CD:
 vmware://administrator%40vsphere.local@vcenter.example.com/vm-1043?keys=keysyms
 ```
 
-The password comes from Casement (saved, or typed when the plugin reports
+The password comes from EveryScreen (saved, or typed when the plugin reports
 that one is needed); the plugin doesn't store it.
 
-What Casement sees as `state`:
+What EveryScreen sees as `state`:
 
 | | |
 |---|---|
@@ -101,12 +101,12 @@ What Casement sees as `state`:
 
 ## How it works
 
-1. The plugin talks SOAP to `https://<host>/sdk`, as the vSphere Client
-   does: `RetrieveServiceContent` (which tells it the API version to use),
+1. The plugin talks SOAP to `https://<host>/sdk`, as the vSphere Client does:
+   `RetrieveServiceContent` (which tells it the API version to use),
    `SessionManager.Login`, then finds the VM: `SearchIndex.FindByInventoryPath`
    for a path, a `ContainerView` of all VMs with `PropertyCollector` for a
-   name, or the managed object itself for an id. It reads the VM's power
-   state and asks for a console ticket, `VirtualMachine.AcquireTicket("webmks")`.
+   name, or the managed object itself for an id. It reads the VM's power state
+   and asks for a console ticket, `VirtualMachine.AcquireTicket("webmks")`.
 2. The ticket names the console host: on vCenter, the ESXi host the VM runs
    on (the console connection goes straight to it, not through vCenter); on
    an ESXi host, the host itself. The plugin opens a WebSocket to
@@ -115,16 +115,16 @@ What Casement sees as `state`:
    RFB uses security type None. LibVNCClient handles the handshake and the
    encodings; it reads a loopback socket, and two threads copy between the
    other end and the WebSocket.
-4. The picture goes into Casement's surface as 32-bit BGRX, which is what
+4. The picture goes into EveryScreen's surface as 32-bit BGRX, which is what
    the plugin asks the server for. After each `frame_ack` the plugin asks
    for the next incremental update, so one update is in flight and a slow
    tab slows the server down instead of piling up pictures. Screen size
    changes bring a new surface.
 5. Keys go as QEMU extended key events with XT scancodes when the server
-   announces them (Casement's `0x1xx` keys become `0x80 + xx`, Pause becomes
+   announces them (EveryScreen's `0x1xx` keys become `0x80 + xx`, Pause becomes
    `0xC6`), and as X11 keysyms of a US layout otherwise. The pointer is
    absolute; the wheel is buttons 4 and 5. The server's cursor (RichCursor
-   or XCursor) becomes Casement's `cursor`, its pointer position updates
+   or XCursor) becomes EveryScreen's `cursor`, its pointer position updates
    `cursor_pos`.
 6. On `disconnect` the plugin closes the WebSocket and ends the API session
    (`SessionManager.Logout`), also after a failure or when the server
@@ -157,7 +157,7 @@ What Casement sees as `state`:
   keysyms (servers without QEMU extended key events) the keys are those of a
   US layout; other layouts in the guest give other characters. Whether ESXi
   takes QEMU extended key events is not known yet; the log says which the
-  plugin uses (`CASEMENT_VMWARE_LOG=info`).
+  plugin uses (`EVERYSCREEN_VMWARE_LOG=info`).
 - **Pointer.** Absolute positioning needs VMware Tools or a USB tablet in
   the guest. Without them (BIOS, some installers) the guest has a relative
   PS/2 mouse and the pointer drifts.
@@ -165,8 +165,8 @@ What Casement sees as `state`:
   resizing the guest to the window, power operations.
 - **Tickets** are single-use and expire after 30 minutes; every connection
   logs in, gets a fresh ticket and logs out again.
-- **Logging.** `CASEMENT_VMWARE_LOG=debug` (or `trace`) writes details to
-  Casement's log; passwords, session cookies and tickets are never logged.
+- **Logging.** `EVERYSCREEN_VMWARE_LOG=debug` (or `trace`) writes details to
+  EveryScreen's log; passwords, session cookies and tickets are never logged.
 - **Proxy.** WinHTTP's proxy configuration (`netsh winhttp`) applies; it is
   direct by default.
 
@@ -190,7 +190,7 @@ cmake --build build
 ctest --test-dir build -L unit
 ```
 
-The result is one `build\casement-vmware.exe` without DLLs.
+The result is one `build\everyscreen-vmware.exe` without DLLs.
 
 ### MinGW-w64 (cross build on Linux)
 
@@ -217,7 +217,7 @@ NumLock, Pause); the RFB messages the plugin writes and cursor conversion;
 the loopback socket pair.
 
 **End-to-end tests** (`tests/e2e`, label `e2e`) run the real plugin the
-way Casement does (`tools/sim`), under Wine on Linux. `ci/e2e.sh` starts:
+way EveryScreen does (`tools/sim`), under Wine on Linux. `ci/e2e.sh` starts:
 
 - **tools/fake-esxi**, which is govmomi's vCenter simulator (vcsim) with
   VMs that answer `AcquireTicket("webmks")`, which vcsim's don't, and a
@@ -296,11 +296,11 @@ components built into the program, with the notices of the code in
 LibVNCClient in `libvncserver-parts.txt`, and of every library vcpkg builds
 for them; that includes libspng, which libjpeg-turbo 3.2 needs for its own
 tools but which isn't in the program. Each release also
-carries `casement-vmware-<version>-third-party-sources.tar.gz`: the sources
+carries `everyscreen-vmware-<version>-third-party-sources.tar.gz`: the sources
 of the libraries vcpkg built for the release, with the vcpkg ports and
 triplet that built them. With these and the release's source archive,
 anyone can rebuild the program, as the GPL asks.
 
-`docs/plugin-protocol.md` is a copy of the
-[Casement plugin protocol](https://github.com/Inkbraid-Casement/casement-plugin-protocol),
+`docs/plugin-protocol.md` is a copy of the [EveryScreen plugin
+protocol](https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-protocol),
 licensed CC BY 4.0.

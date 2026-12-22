@@ -5,7 +5,7 @@
 // socket pair and two threads copy between the other end and the WebSocket.
 // LibVNCClient handles the handshake and decodes the server's messages on
 // the console's thread. The plugin writes the client's messages itself
-// (input from Casement's thread, update requests when Casement has taken a
+// (input from EveryScreen's thread, update requests when EveryScreen has taken a
 // frame), one send() per message, so they never interleave.
 
 #pragma once
@@ -22,7 +22,7 @@
 #include <thread>
 #include <vector>
 
-#include "casement/plugin.h"
+#include "everyscreen/plugin.h"
 #include "vmware/https.h"
 #include "vmware/keyboard.h"
 #include "vmware/target.h"
@@ -34,13 +34,13 @@ namespace vmware {
 
 /// How a console connection ended: `closed` or `failed`, with a sentence.
 struct ConsoleEnd {
-    casement::State state = casement::State::closed;
+    everyscreen::State state = everyscreen::State::closed;
     std::string text;
 };
 
 class Console {
 public:
-    Console(casement::Host& host, KeyMode keys);
+    Console(everyscreen::Host& host, KeyMode keys);
     ~Console();
     Console(const Console&) = delete;
     Console& operator=(const Console&) = delete;
@@ -53,8 +53,8 @@ public:
     /// server's messages until the connection ends.
     ConsoleEnd run();
 
-    /// Key, pointer and wheel events from Casement.
-    void input(const casement::json& msg);
+    /// Key, pointer and wheel events from EveryScreen.
+    void input(const everyscreen::json& msg);
 
     /// Ends the connection; run() returns. From any thread; only the first
     /// call does anything.
@@ -76,7 +76,7 @@ private:
     void display_idle();
     void rearm();
 
-    casement::Host& host_;
+    everyscreen::Host& host_;
     KeyMode keys_;
     std::string vm_name_;
     // https_, ws_ and the sockets are set while connecting and used by
@@ -102,7 +102,7 @@ private:
     std::atomic<int> width_{0};
     std::atomic<int> height_{0};
 
-    // Update requests: one in flight, the next once Casement has the frame.
+    // Update requests: one in flight, the next once EveryScreen has the frame.
     std::mutex flow_lock_;
     bool outstanding_ = false;
     bool need_full_ = false;
@@ -119,7 +119,7 @@ private:
     int cursor_hot_x_ = 0;
     int cursor_hot_y_ = 0;
 
-    // Casement's thread only.
+    // EveryScreen's thread only.
     Keyboard keyboard_;
     int pointer_x_ = 0;
     int pointer_y_ = 0;

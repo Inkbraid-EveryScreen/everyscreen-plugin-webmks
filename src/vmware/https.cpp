@@ -2,8 +2,8 @@
 
 #include <format>
 
-#include "casement/log.h"
-#include "casement/text.h"
+#include "everyscreen/log.h"
+#include "everyscreen/text.h"
 
 namespace vmware {
 
@@ -27,7 +27,7 @@ std::string winhttp_message(DWORD code) {
                              nullptr);
     std::string text;
     if (n && buffer) {
-        text = casement::narrow(std::wstring_view(buffer, n));
+        text = everyscreen::narrow(std::wstring_view(buffer, n));
         LocalFree(buffer);
     }
     while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == '.' || text.back() == ' '))
@@ -92,9 +92,9 @@ void check_server(HINTERNET request, Https::Pending& p) {
         if (!v.trusted) {
             p.rejected = true;
             p.why = v.windows_error;
-            casement::log::info("certificate {} rejected; Windows: {}", format_digest(v.sha256), v.windows_error);
+            everyscreen::log::info("certificate {} rejected; Windows: {}", format_digest(v.sha256), v.windows_error);
         } else {
-            casement::log::trace("certificate {} accepted ({})", format_digest(v.sha256),
+            everyscreen::log::trace("certificate {} accepted ({})", format_digest(v.sha256),
                                  v.by_windows ? "trusted by Windows" : "pinned");
         }
     }
@@ -137,7 +137,7 @@ WebSocket::Received WebSocket::receive(std::span<std::uint8_t> buffer) {
                 return {Received::Kind::closed, 0, 0};
             }
             default:
-                casement::log::debug("ignoring a text WebSocket message of {} bytes", read);
+                everyscreen::log::debug("ignoring a text WebSocket message of {} bytes", read);
                 continue;
         }
     }
@@ -161,8 +161,8 @@ void WebSocket::close() {
     WinHttpCloseHandle(h);
 }
 
-Https::Https(Options options) : options_(std::move(options)), whost_(casement::widen(options_.host)) {
-    session_ = WinHttpOpen(L"Casement-VMware/0.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+Https::Https(Options options) : options_(std::move(options)), whost_(everyscreen::widen(options_.host)) {
+    session_ = WinHttpOpen(L"EveryScreen-VMware/0.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                            WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session_) {
         DWORD e = GetLastError();
@@ -218,7 +218,7 @@ std::vector<std::uint8_t> Https::certificate_sha256() const {
 void Https::open(Pending& p, const wchar_t* verb, const std::string& path, const std::vector<std::wstring>& headers) {
     p.host = &whost_;
     p.trust = &options_.trust;
-    std::wstring wpath = casement::widen(path);
+    std::wstring wpath = everyscreen::widen(path);
     p.handle = WinHttpOpenRequest(connect_, verb, wpath.c_str(), nullptr, WINHTTP_NO_REFERER,
                                   WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     if (!p.handle) {
@@ -272,7 +272,7 @@ void Https::send(Pending& p, std::string_view body) {
     if (ok && !p.checked) {
         // The status callback should have run; check here rather than not at
         // all if it didn't.
-        casement::log::warn("WinHTTP sent the request without the certificate callback");
+        everyscreen::log::warn("WinHTTP sent the request without the certificate callback");
         check_server(p.handle, p);
     }
     if (p.rejected) ok = FALSE;
@@ -315,7 +315,7 @@ HttpResponse Https::request(const wchar_t* verb, const std::string& path, const 
                                      &index) ||
                 index == before)
                 break;
-            r.cookies.push_back(casement::narrow(std::wstring_view(value, bytes / sizeof(wchar_t))));
+            r.cookies.push_back(everyscreen::narrow(std::wstring_view(value, bytes / sizeof(wchar_t))));
         }
         std::vector<char> chunk(64 * 1024);
         for (;;) {
@@ -342,7 +342,7 @@ std::unique_ptr<WebSocket> Https::websocket(const std::string& path, const std::
                                             HttpResponse& refusal) {
     Pending p;
     try {
-        open(p, L"GET", path, {casement::widen("Sec-WebSocket-Protocol: " + protocol)});
+        open(p, L"GET", path, {everyscreen::widen("Sec-WebSocket-Protocol: " + protocol)});
         if (!WinHttpSetOption(p.handle, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, nullptr, 0)) {
             DWORD e = GetLastError();
             throw HttpError(HttpError::Kind::network, std::format("WinHTTP can't open WebSockets: {}",
@@ -366,12 +366,12 @@ std::unique_ptr<WebSocket> Https::websocket(const std::string& path, const std::
         DWORD bytes = sizeof(chosen);
         if (WinHttpQueryHeaders(p.handle, WINHTTP_QUERY_CUSTOM, L"Sec-WebSocket-Protocol", chosen, &bytes,
                                 WINHTTP_NO_HEADER_INDEX)) {
-            std::string answer = casement::narrow(std::wstring_view(chosen, bytes / sizeof(wchar_t)));
+            std::string answer = everyscreen::narrow(std::wstring_view(chosen, bytes / sizeof(wchar_t)));
             if (answer != protocol)
                 throw HttpError(HttpError::Kind::network,
                                 std::format("the server chose the WebSocket protocol “{}”, not “{}”", answer, protocol));
         } else {
-            casement::log::debug("the server confirmed no WebSocket protocol");
+            everyscreen::log::debug("the server confirmed no WebSocket protocol");
         }
         // The WebSocket handle mustn't call back into this function's state.
         WinHttpSetStatusCallback(p.handle, nullptr, 0, 0);

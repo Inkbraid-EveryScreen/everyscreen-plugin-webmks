@@ -1,12 +1,12 @@
 {
-  "format": "casement-plugin",
+  "format": "everyscreen-plugin",
   "version": 1,
   "id": "vmware",
   "name": "VMware console",
   "description": "VM consoles on ESXi and vCenter (WebMKS)",
   "icon": "icon.png",
-  "program": "casement-vmware.exe",
-  "homepage": "https://github.com/Inkbraid-Casement/casement-plugin-webmks",
+  "program": "everyscreen-vmware.exe",
+  "homepage": "https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-webmks",
   "capabilities": ["password", "cursor"],
   "connections": [
     {

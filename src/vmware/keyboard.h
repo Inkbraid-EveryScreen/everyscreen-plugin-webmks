@@ -1,4 +1,4 @@
-// Casement's key events (PC set-1 scancodes, 0x100 added for E0 keys, Pause
+// EveryScreen's key events (PC set-1 scancodes, 0x100 added for E0 keys, Pause
 // as 0x21D followed by 0x45) as RFB key events: an X11 keysym for a US
 // layout, and the XT keycode QEMU extended key events carry.
 
@@ -27,7 +27,7 @@ std::uint32_t us_keysym(std::uint32_t scancode, bool shift, bool num_lock);
 /// The XT keycode of a scancode, 0 if it has none.
 std::uint32_t xt_keycode(std::uint32_t scancode);
 
-/// Translates a stream of Casement key events, keeping the state that the
+/// Translates a stream of EveryScreen key events, keeping the state that the
 /// keysyms depend on. A key is released with the keysym it was pressed
 /// with, even if Shift changed in between.
 class Keyboard {
